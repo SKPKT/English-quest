@@ -1,0 +1,27 @@
+name: Validate English Quest PR
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for file in app.js portal.js questions.js vocabulary.js explore.js; do node --check "$file"; done
+          node scripts/verify-project.mjs
+      - name: Build preview artifact without deployment
+        run: |
+          mkdir -p _site
+          cp index.html style.css portal.css app.js portal.js questions.js vocabulary.js explore.js _site/
+          cp -R assets _site/
+          touch _site/.nojekyll
+          node scripts/verify-project.mjs _site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: english-quest-hd2d-preview
+          path: _site/
