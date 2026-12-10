@@ -17,38 +17,11 @@
         <img class="world-art" src="assets/hd2d/world.png" width="1448" height="1086" alt="HD-2D English Quest island with Free Time park, The Old House, Fashion Street, Robot Lab and Sunny Beach" draggable="false">
         <div id="stationLayer"></div>
         <div id="destinationMarker" class="destination-marker" hidden aria-hidden="true"></div>
-        <div id="avatar" class="avatar facing-right" role="img" aria-label="Your explorer avatar">
-          <svg viewBox="0 0 92 126" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <defs>
-              <linearGradient id="shirt" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#d9f4ff"/></linearGradient>
-              <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffdfb3"/><stop offset="1" stop-color="#f5a56d"/></linearGradient>
-              <linearGradient id="bag" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffd15c"/><stop offset="1" stop-color="#ee7337"/></linearGradient>
-            </defs>
-            <ellipse cx="45" cy="120" rx="30" ry="5" fill="#432a7b" opacity=".18"/>
-            <g class="backpack"><rect x="14" y="62" width="18" height="34" rx="8" fill="url(#bag)" stroke="#ad4b29" stroke-width="3"/><path d="M20 68h8" stroke="#fff4b0" stroke-width="3"/></g>
-            <g class="leg leg-left"><path d="M38 92 32 111" stroke="#274fbd" stroke-width="12" stroke-linecap="round"/><path d="m26 112 16 2" stroke="#fafcff" stroke-width="10" stroke-linecap="round"/><path d="m26 114 17 2" stroke="#2d5abf" stroke-width="3" stroke-linecap="round"/></g>
-            <g class="leg leg-right"><path d="M54 91 62 110" stroke="#274fbd" stroke-width="12" stroke-linecap="round"/><path d="m55 113 20-1" stroke="#f9fcff" stroke-width="10" stroke-linecap="round"/><path d="m55 116 20-1" stroke="#2d5abf" stroke-width="3" stroke-linecap="round"/></g>
-            <path d="M32 85 58 85 61 97 32 98Z" fill="#3974db" stroke="#244dba" stroke-width="3"/>
-            <g class="arm arm-left"><path d="M35 69 23 85" stroke="#2a7ac9" stroke-width="12" stroke-linecap="round"/><circle cx="22" cy="86" r="6" fill="url(#skin)" stroke="#d97b4e" stroke-width="2"/></g>
-            <g class="arm arm-right"><path d="M59 69 70 83" stroke="#2a7ac9" stroke-width="12" stroke-linecap="round"/><circle cx="71" cy="84" r="6" fill="url(#skin)" stroke="#d97b4e" stroke-width="2"/></g>
-            <path d="M34 61Q46 58 60 61L65 91Q46 98 29 91Z" fill="url(#shirt)" stroke="#306bc7" stroke-width="3"/>
-            <path d="M39 61 47 72 55 61" fill="#3978d9" stroke="#2760b4" stroke-width="2"/>
-            <path d="M47 71v17" stroke="#8cbbec" stroke-width="2"/>
-            <path d="M25 62q-5 10 0 20" fill="none" stroke="#e8a340" stroke-width="5" stroke-linecap="round"/>
-            <ellipse cx="46" cy="36" rx="31" ry="32" fill="url(#skin)" stroke="#c5794b" stroke-width="3"/>
-            <path d="M16 36Q8 12 28 10q5-15 20-5 16-10 28 8Q84 27 74 40l-5-14q-8 2-13-6-11 11-25 5-9 14-15 11Z" fill="#764020" stroke="#4e2b18" stroke-width="3"/>
-            <path d="M22 16q16-15 34-7" stroke="#ae6630" stroke-width="6" fill="none" stroke-linecap="round"/>
-            <ellipse cx="35" cy="40" rx="4" ry="6" fill="#35252d"/><ellipse cx="57" cy="40" rx="4" ry="6" fill="#35252d"/>
-            <circle cx="36" cy="38" r="1.4" fill="#fff"/><circle cx="58" cy="38" r="1.4" fill="#fff"/>
-            <ellipse cx="23" cy="48" rx="6" ry="3" fill="#e9847a" opacity=".65"/><ellipse cx="68" cy="48" rx="6" ry="3" fill="#e9847a" opacity=".65"/>
-            <path d="M39 51Q46 59 55 51" stroke="#8b3b35" stroke-width="3" fill="none" stroke-linecap="round"/>
-            <path d="M46 43v3" stroke="#ba7657" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-        </div>
+        <div id="avatar" class="avatar" role="img" aria-label="Leo explorer"><span class="avatar-shadow"></span><span id="avatarSprite"></span></div>
       </div>
       <div class="hud" aria-hidden="false">
         <button class="icon-button home" id="homeButton" type="button" aria-label="Return to starting point" title="Home">⌂</button>
-        <div class="hud-center"><button id="studentButton" type="button" class="name-pill">👤 <span id="studentName">Explorer</span> ✎</button><div class="score-pill">⭐ <span id="totalScore">0</span><span class="dim">/100</span> <span class="mini-separator">✦</span> <span id="completedCount">0</span><span class="dim">/5</span></div></div>
+        <div class="hud-center"><button id="studentButton" type="button" class="name-pill">👤 <span id="studentName">Explorer</span> ✎</button><button id="avatarButton" type="button" class="name-pill avatar-picker">Avatar: Leo</button><div class="score-pill">⭐ <span id="totalScore">0</span><span class="dim">/100</span> <span class="mini-separator">✦</span> <span id="completedCount">0</span><span class="dim">/5</span></div></div>
         <div class="hud-right"><button class="icon-button speaker" id="soundButton" type="button" aria-label="Turn sounds on or off" title="Sound">🔇</button><button class="icon-button gear" id="settingsButton" type="button" aria-label="Settings" title="Settings">⚙</button></div>
       </div>
       <div class="control-hint" id="controlHint">👣 Walk with the joystick or tap a building to choose a Quest!</div>

@@ -17,9 +17,68 @@
   const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const $world=$('worldViewport'),$stage=$('worldStage'),$avatar=$('avatar');
   const state=readState();
+  const avatarImages = {};
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let spriteAdapter, lastSprite, walkStarted = null;
+  import('./integration/avatar-sprite.mjs').then(async adapter => {
+    spriteAdapter = adapter;
+    await Promise.all(['leo', 'luna'].map(async id => {
+      try {
+        const base = 'assets/characters/' + id + '/';
+        const response = await fetch(base + 'atlas.json');
+        if (!response.ok) throw Error('Missing atlas metadata');
+        const atlas = await response.json();
+        if (atlas.id !== id || atlas.image !== 'spritesheet.png' ||
+            atlas.frameWidth !== adapter.SPEC.frame || atlas.frameHeight !== adapter.SPEC.frame ||
+            atlas.anchor.x !== adapter.SPEC.anchorX || atlas.anchor.y !== adapter.SPEC.anchorY ||
+            atlas.fps !== adapter.SPEC.fps ||
+            Object.keys(adapter.SPEC.rows).some(key => atlas.rows[key] !== adapter.SPEC.rows[key]) ||
+            atlas.idleFrame !== 0 || String(atlas.walkSequence) !== String(adapter.SPEC.walk)) {
+          throw Error('Unexpected atlas coordinates');
+        }
+        avatarImages[id] = (await adapter.loadAvatar(id)).src;
+        renderAvatar(false, performance.now());
+      } catch (error) {
+        console.error('Could not load ' + id + ' avatar:', error);
+      }
+    }));
+  }).catch(error => console.error('Avatar adapter failed:', error));
+
+  function renderAvatar(moving, ms) {
+    const url = avatarImages[state.avatar];
+    if (!spriteAdapter || !url) return;
+    const animate = moving && !reducedMotion.matches && !document.body.classList.contains('calm-mode');
+    if (!animate) walkStarted = null;
+    else if (walkStarted === null) walkStarted = ms;
+    const elapsedMs = animate ? ms - walkStarted : 0;
+    const direction = player.dir;
+    const frame = spriteAdapter.frameRect(direction, animate, elapsedMs);
+    const key = url + ':' + frame.x + ':' + frame.y;
+    if (key === lastSprite) return;
+    lastSprite = key;
+    spriteAdapter.renderDomSprite($('avatarSprite'), url, {direction, moving:animate, elapsedMs, scale:.875});
+  }
+
+  function chooseAvatar() {
+    modal(`<h2 id="dialogTitle">Choose your avatar</h2><div class="dialog-actions avatar-options">
+      <button type="button" class="secondary-button" data-avatar="leo">Leo</button>
+      <button type="button" class="secondary-button" data-avatar="luna">Luna</button>
+      </div>`);
+    for (const button of $('dialogBody').querySelectorAll('[data-avatar]')) {
+      const id = button.dataset.avatar;
+      button.setAttribute('aria-pressed', String(state.avatar === id));
+      button.addEventListener('click', () => {
+        state.avatar = id;
+        persist();
+        refreshHUD();
+        closeModal();
+        $('avatarButton').focus();
+      });
+    }
+  }
   function accountStorageKey(id){return ACCOUNT_PREFIX+encodeURIComponent(id)}
   function activeAccount(){try{return localStorage.getItem(ACTIVE_KEY)||''}catch(_){return ''}}
-  function normaliseState(s){return {name:s?.name||'Explorer',studentId:s?.studentId||'',className:s?.className||'',scores:s?.scores||{},drafts:s?.drafts||{},settings:s?.settings||{sound:false},attemptLog:Array.isArray(s?.attemptLog)?s.attemptLog.slice(-2000):[]}}
+  function normaliseState(s){return {avatar:s?.avatar==='luna'?'luna':'leo',name:s?.name||'Explorer',studentId:s?.studentId||'',className:s?.className||'',scores:s?.scores||{},drafts:s?.drafts||{},settings:s?.settings||{sound:false},attemptLog:Array.isArray(s?.attemptLog)?s.attemptLog.slice(-2000):[]}}
   function readState(){try{const id=activeAccount();const s=JSON.parse(localStorage.getItem(id?accountStorageKey(id):KEY)||'null');return normaliseState(s)}catch(_){return normaliseState(null)}}
   function readAccountIndex(){try{return JSON.parse(localStorage.getItem(ACCOUNT_INDEX)||'[]').filter(x=>x&&x.studentId).slice(0,200)}catch(_){return []}}
   function persist(){try{const id=activeAccount();localStorage.setItem(id?accountStorageKey(id):KEY,JSON.stringify(state));if(id){const list=readAccountIndex().filter(x=>x.studentId!==id);list.push({studentId:id,name:state.name,className:state.className,updatedAt:new Date().toISOString()});localStorage.setItem(ACCOUNT_INDEX,JSON.stringify(list.slice(-200)))}window.dispatchEvent(new CustomEvent('eq:progress'))}catch(_){}}
@@ -29,7 +88,7 @@
   function resetProgress(){state.scores={};state.drafts={};state.attemptLog=[];persist();refreshHUD()}
   function savedProfiles(){return readAccountIndex().map(a=>{try{const p=normaliseState(JSON.parse(localStorage.getItem(accountStorageKey(a.studentId))||'null'));return {...a,scores:p.scores,attemptLog:p.attemptLog}}catch(_){return {...a,scores:{},attemptLog:[]}}})}
   let screen='worldScreen';
-  let player={x:806,y:643,dir:'right'};
+  let player={x:806,y:643,dir:'down'};
   let scale=1,cam={x:0,y:0},manualPanUntil=0,cameraFollow=false;
   let keys=new Set(),joy={x:0,y:0},joyPid=null;
   let path=[],pathTarget=null,arriveTopic=null,nearTopic=null;
@@ -52,7 +111,7 @@
   function clearRoute(){path=[];pathTarget=null;arriveTopic=null;routeCounter++;$('destinationMarker').hidden=true}
   function visibleMap(){return screen==='worldScreen'&&modalClosed()&&!document.body.classList.contains('menu-open')&&!document.getElementById('portalPanel')?.classList.contains('active')}
   function resizeMap(){const rect=$world.getBoundingClientRect();const vw=rect.width,vh=rect.height;scale=clamp(Math.max(vw/W,vh/H)*1.04,.53,1.16);if(!cameraFollow){cam.x=0;cam.y=player.y>vh/scale-68?clamp(player.y-(vh/scale)*.70,0,Math.max(0,H-vh/scale)):0;}cam.x=clamp(cam.x,0,Math.max(0,W-vw/scale));cam.y=clamp(cam.y,0,Math.max(0,H-vh/scale));drawMap()}
-  function drawMap(){const width=$world.clientWidth/scale,height=$world.clientHeight/scale;cam.x=clamp(cam.x,0,Math.max(0,W-width));cam.y=clamp(cam.y,0,Math.max(0,H-height));$stage.style.transform=`translate3d(${-Math.round(cam.x*scale)}px,${-Math.round(cam.y*scale)}px,0) scale(${scale})`;$avatar.style.left=player.x+'px';$avatar.style.top=player.y+'px';$avatar.classList.toggle('facing-left',player.dir==='left')}
+  function drawMap(){const width=$world.clientWidth/scale,height=$world.clientHeight/scale;cam.x=clamp(cam.x,0,Math.max(0,W-width));cam.y=clamp(cam.y,0,Math.max(0,H-height));$stage.style.transform=`translate3d(${-Math.round(cam.x*scale)}px,${-Math.round(cam.y*scale)}px,0) scale(${scale})`;$avatar.style.left=player.x+'px';$avatar.style.top=player.y+'px'}
   function screenWorldPoint(e){const rect=$world.getBoundingClientRect();return {x:(e.clientX-rect.left)/scale+cam.x,y:(e.clientY-rect.top)/scale+cam.y}}
   function updateCamera(dt){if(!cameraFollow||performance.now()<manualPanUntil)return;const vw=$world.clientWidth/scale,vh=$world.clientHeight/scale;const targetX=clamp(player.x-vw*.50,0,Math.max(0,W-vw));const targetY=clamp(player.y-vh*.55,0,Math.max(0,H-vh));const ease=Math.min(1,dt*7);cam.x+=(targetX-cam.x)*ease;cam.y+=(targetY-cam.y)*ease}
   function gridPath(from,to){
@@ -86,13 +145,16 @@
   function tick(ms){const dt=Math.min((ms-lastTick)/1000||.016,.052);lastTick=ms;if(visibleMap()){
       let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x;
       let dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
-      let moving=false;
-      if(Math.abs(dx)+Math.abs(dy)>.09){cameraFollow=true;const n=Math.hypot(dx,dy),speed=188*dt;dx=dx/n*speed;dy=dy/n*speed;clearRoute();const nx=player.x+dx,ny=player.y+dy;if(walkable(nx,ny)){player.x=nx;player.y=ny;moving=true}else if(walkable(nx,player.y)){player.x=nx;moving=true}else if(walkable(player.x,ny)){player.y=ny;moving=true}if(dx<-.3)player.dir='left';if(dx>.3)player.dir='right';manualPanUntil=0}
-      else if(path.length){const goal=path[0],diffX=goal.x-player.x,diffY=goal.y-player.y,d=Math.hypot(diffX,diffY);const step=220*dt;if(d<=step+1){player.x=goal.x;player.y=goal.y;path.shift()}else{const xx=player.x+diffX/d*step,yy=player.y+diffY/d*step;if(walkable(xx,yy)){player.x=xx;player.y=yy}else{clearRoute();toast('Path blocked — try another way')}}if(diffX<-.2)player.dir='left';if(diffX>.2)player.dir='right';moving=true;if(!path.length&&arriveTopic){const id=arriveTopic;clearRoute();setTimeout(()=>{if(visibleMap())openStation(id)},120)}else if(!path.length){clearRoute()}}
-      $avatar.classList.toggle('walking',moving);updateCamera(dt);drawMap();updateNearby();
-    }else $avatar.classList.remove('walking');requestAnimationFrame(tick)}
+      const {x:previousX,y:previousY} = player;
+      if(Math.abs(dx)+Math.abs(dy)>.09){cameraFollow=true;const n=Math.hypot(dx,dy),speed=188*dt;dx=dx/n*speed;dy=dy/n*speed;clearRoute();const nx=player.x+dx,ny=player.y+dy;if(walkable(nx,ny)){player.x=nx;player.y=ny}else if(walkable(nx,player.y)){player.x=nx}else if(walkable(player.x,ny)){player.y=ny}manualPanUntil=0}
+      else if(path.length){const goal=path[0],diffX=goal.x-player.x,diffY=goal.y-player.y,d=Math.hypot(diffX,diffY);const step=220*dt;if(d<=step+1){player.x=goal.x;player.y=goal.y;path.shift()}else{const xx=player.x+diffX/d*step,yy=player.y+diffY/d*step;if(walkable(xx,yy)){player.x=xx;player.y=yy}else{clearRoute();toast('Path blocked — try another way')}};if(!path.length&&arriveTopic){const id=arriveTopic;clearRoute();setTimeout(()=>{if(visibleMap())openStation(id)},120)}else if(!path.length){clearRoute()}}
+      const movedX = player.x - previousX, movedY = player.y - previousY;
+      const moving = Math.hypot(movedX,movedY) >= .0001;
+      if (spriteAdapter) player.dir = spriteAdapter.directionFromDelta(movedX,movedY,player.dir);
+      renderAvatar(moving,ms);updateCamera(dt);drawMap();updateNearby();
+    }else renderAvatar(false,ms);requestAnimationFrame(tick)}
   function setupStations(){const layer=$('stationLayer');for(const [idx,s] of STATIONS.entries()){const t=topicFor(s.id);const b=document.createElement('button');b.type='button';b.className='station-button';b.dataset.station=s.id;b.style.cssText=`left:${s.hit[0]}px;top:${s.hit[1]}px;width:${s.hit[2]}px;height:${s.hit[3]}px`;b.setAttribute('aria-label',`Walk to Quest ${idx+1}: ${t.title}`);b.innerHTML=`<span class="station-bubble">${String(idx+1).padStart(2,'0')} ${escapeHTML(t.title)}</span>${state.scores[s.id]?.completed?'<span class="station-star" aria-hidden="true">⭐</span>':''}`;b.addEventListener('click',e=>{e.stopPropagation();goToStation(s.id)});layer.appendChild(b)}}
-  function refreshHUD(){$('studentName').textContent=state.name||'Explorer';$('totalScore').textContent=scoreTotal();$('completedCount').textContent=completed();$('soundButton').textContent=state.settings.sound?'🔊':'🔇';setupRefreshStars()}
+  function refreshHUD(){const avatarName=state.avatar==='leo'?'Leo':'Luna';$('avatarButton').textContent='Avatar: '+avatarName;$avatar.setAttribute('aria-label',avatarName+' explorer');renderAvatar(false,performance.now());$('studentName').textContent=state.name||'Explorer';$('totalScore').textContent=scoreTotal();$('completedCount').textContent=completed();$('soundButton').textContent=state.settings.sound?'🔊':'🔇';setupRefreshStars()}
   function setupRefreshStars(){document.querySelectorAll('.station-button').forEach(b=>{let star=b.querySelector('.station-star');const yes=!!state.scores[b.dataset.station]?.completed;if(yes&&!star){star=document.createElement('span');star.className='station-star';star.textContent='⭐';star.setAttribute('aria-hidden','true');b.appendChild(star)}if(!yes&&star)star.remove()})}
   function openStation(id){clearRoute();const t=topicFor(id),s=stationFor(id);if(!t||!s)return;const best=state.scores[id]?.best??0,dr=state.drafts[id];modal(`<img class="dialog-image" src="${s.image}" alt="${escapeHTML(t.title)} learning station"><h2 id="dialogTitle">Quest ${String(TOPICS.indexOf(t)+1).padStart(2,'0')}: ${escapeHTML(t.title)}</h2><p>${escapeHTML(t.intro)}</p><p>🧩 20 questions &nbsp; ⭐ Best: ${best}/20<br>🧠 ${escapeHTML(t.tagline)}<br>⏳ No time limit</p><div class="dialog-actions"><button id="exploreQuestBtn" type="button" class="secondary-button">EXPLORE VOCABULARY</button><button id="startQuestBtn" type="button" class="primary-button">${dr?'▶ CONTINUE':'🚀 START QUEST'}</button>${dr?'<button id="restartQuestBtn" type="button" class="secondary-button">↻ RESTART</button>':''}</div>`);$('exploreQuestBtn').addEventListener('click',()=>window.QuestExplore.open(t,s.image,modal,()=>openStation(id)));$('startQuestBtn').addEventListener('click',()=>{closeModal();startQuest(id,false)});if(dr)$('restartQuestBtn').addEventListener('click',()=>{if(confirm('Start again from question 1?')){closeModal();startQuest(id,true)}})}
   function saveDraft(){if(!activeTopic)return;state.drafts[activeTopic.id]={index:questionIndex,score:runScore,selected:selectedAnswer,bank:questionBank};persist()}
@@ -115,18 +177,19 @@
   function resetJoy(){joyPid=null;joy={x:0,y:0};$('joyThumb').style.transform='translate(-50%,-50%)'}
   $('joystick').addEventListener('pointerup',resetJoy);$('joystick').addEventListener('pointercancel',resetJoy);$('joystick').addEventListener('lostpointercapture',resetJoy);
   window.addEventListener('blur',()=>{keys.clear();resetJoy()});
-  document.addEventListener('keydown',e=>{if(!visibleMap()||['INPUT','TEXTAREA','BUTTON','A'].includes(document.activeElement?.tagName))return;const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(k)){keys.add(k);e.preventDefault()}else if(['e','enter',' '].includes(k)){e.preventDefault();if(nearTopic)openStation(nearTopic);else chooseTopic()}});
+  document.addEventListener('keydown',e=>{if(!visibleMap()||['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(document.activeElement?.tagName))return;const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(k)){keys.add(k);e.preventDefault()}else if(['e','enter',' '].includes(k)){e.preventDefault();if(nearTopic)openStation(nearTopic);else chooseTopic()}});
   document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
   $stage.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const pt=screenWorldPoint(e);drag={id:e.pointerId,initX:e.clientX,initY:e.clientY,camX:cam.x,camY:cam.y,world:pt,moved:false};$stage.setPointerCapture(e.pointerId)});
   $stage.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.initX,dy=e.clientY-drag.initY;if(Math.hypot(dx,dy)>9)drag.moved=true;if(drag.moved){cam.x=drag.camX-dx/scale;cam.y=drag.camY-dy/scale;manualPanUntil=performance.now()+2200;cameraFollow=false;drawMap()}});
   $stage.addEventListener('pointerup',e=>{if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;if(!d.moved){const point=screenWorldPoint(e);if(walkable(point.x,point.y))setRoute(point.x,point.y);else toast('Tap a path or a building 👣')}});
   $stage.addEventListener('pointercancel',()=>{drag=null});
-  function goStartingPoint(){clearRoute();player={x:806,y:643,dir:'right'};manualPanUntil=0;cameraFollow=false;resizeMap();toast('🏠 Back to the starting path')}
+  function goStartingPoint(){clearRoute();player={x:806,y:643,dir:'down'};manualPanUntil=0;cameraFollow=false;resizeMap();toast('🏠 Back to the starting path')}
   $('homeButton').addEventListener('click',goStartingPoint);
   function toggleSound(){state.settings.sound=!state.settings.sound;persist();refreshHUD();if(state.settings.sound)audioPing(true)}
   $('soundButton').addEventListener('click',toggleSound);
   $('settingsButton').addEventListener('click',()=>window.EnglishQuestPortal?.open('settings')||settings());$('mapHelp').addEventListener('click',guide);$('studentButton').addEventListener('click',()=>window.EnglishQuestPortal?.open('profile')||editStudent());
   $('actionButton').addEventListener('click',()=>nearTopic?openStation(nearTopic):chooseTopic());$('promptEnter').addEventListener('click',()=>{if(nearTopic)openStation(nearTopic)});
+  $('avatarButton').addEventListener('click',chooseAvatar);
   $('closeDialog').addEventListener('click',closeModal);$('modalOverlay').addEventListener('click',e=>{if(e.target===$('modalOverlay'))closeModal()});
   $('quizBack').addEventListener('click',returnToWorld);$('nextButton').addEventListener('click',nextQuestion);
   $('returnButton').addEventListener('click',returnToWorld);$('replayButton').addEventListener('click',()=>startQuest(lastTopic,true));

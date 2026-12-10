@@ -36,6 +36,8 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html style.css portal.css app.js portal.js questions.js vocabulary.js explore.js _site/
+          mkdir -p _site/integration
+          cp integration/avatar-sprite.mjs _site/integration/
           cp -R assets _site/
           touch _site/.nojekyll
           node scripts/verify-project.mjs _site

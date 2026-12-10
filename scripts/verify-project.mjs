@@ -7,6 +7,11 @@ const root = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(impo
 const required = ['index.html','style.css','portal.css','app.js','portal.js','questions.js','vocabulary.js','explore.js','assets/hd2d/world.png',
   'assets/hd2d/topic-01.png','assets/hd2d/topic-02-cellar.png','assets/hd2d/topic-03.png',
   'assets/hd2d/topic-04.png','assets/hd2d/topic-05.png'];
+required.push("integration/avatar-sprite.mjs");
+for(const id of ["leo","luna"]){
+  const dir="assets/characters/"+id+"/";
+  required.push(dir+"atlas.json",dir+"spritesheet.png",dir+"reference.png");
+}
 const missing = required.filter(f => !fs.existsSync(path.join(root, f)));
 if(missing.length) throw new Error('Missing required files: ' + missing.join(', '));
 for(const file of required.filter(x=>x.endsWith('.webp'))){
@@ -68,3 +73,24 @@ for(const topic of topics){
 }
 if(count!==86||generated!==100) throw new Error('Unexpected vocabulary or quiz count');
 console.log('PASS: 86 vocabulary entries and 100 generated questions.');
+
+for(const id of ['leo','luna']){
+  const dir=path.join(root,'assets/characters',id);
+  const atlas=JSON.parse(fs.readFileSync(path.join(dir,'atlas.json'),'utf8'));
+  const image=fs.readFileSync(path.join(dir,atlas.image));
+  if(atlas.id!==id || image.readUInt32BE(16)!==512 || image.readUInt32BE(20)!==512 ||
+    atlas.frameWidth!==128 || atlas.frameHeight!==128 ||
+    atlas.anchor.x!==64 || atlas.anchor.y!==118 || atlas.fps!==8 || atlas.frames.length!==16){
+    throw new Error('Invalid avatar atlas: '+id);
+  }
+  for(const direction of ['down','left','right','up']){
+    const row=atlas.rows[direction];
+    for(let i=0;i<4;i++){
+      const frame=atlas.frames.find(f=>f.direction===direction&&f.index===i);
+      if(!frame || frame.rect.x!==i*128 || frame.rect.y!==row*128 || frame.rect.w!==128 || frame.rect.h!==128){
+        throw new Error('Invalid frame: '+id+'/'+direction+'/'+i);
+      }
+    }
+  }
+}
+console.log('PASS: both avatar atlases have valid dimensions, anchors and frame coordinates.');
